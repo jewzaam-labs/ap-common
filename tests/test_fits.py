@@ -401,6 +401,18 @@ class TestGetXisfHeaders:
         assert result["FILTER"] == "Ha"
 
     @patch("ap_common.fits.xisf")
+    def test_xisf_without_fitskeywords_or_images(self, mock_xisf):
+        """An XISF with no FITSKeywords, or no images, yields no headers."""
+        mock_xisf_file = Mock()
+        mock_xisf.XISF.return_value = mock_xisf_file
+        for metadata in ([{}], []):
+            mock_xisf_file.get_images_metadata.return_value = metadata
+            assert (
+                get_xisf_headers("test.xisf", profileFromPath=False, normalize=False)
+                == {}
+            )
+
+    @patch("ap_common.fits.xisf")
     def test_xisf_with_file_naming_override(self, mock_xisf):
         """Test XISF headers with filename override."""
         mock_metadata = [{"FITSKeywords": {"FILTER": [{"value": "Ha"}]}}]
@@ -836,6 +848,23 @@ class TestUpdateXisfHeaders:
         assert image_metadata["FITSKeywords"]["IMAGETYP"][0]["value"] == "MASTER BIAS"
         assert image_metadata["FITSKeywords"]["CAMERA"][0]["value"] == "ATR585M"
         assert image_metadata["FITSKeywords"]["GAIN"][0]["value"] == "239"
+
+    def test_failed_write_leaves_original_intact(self, tmp_path):
+        """A write failure keeps the original file and leaves no temp file."""
+        import numpy as np
+        from xisf import XISF
+        from ap_common.fits import update_xisf_headers
+
+        xisf_file = tmp_path / "test.xisf"
+        XISF.write(str(xisf_file), np.zeros((10, 10, 1), dtype=np.float32))
+        before = xisf_file.read_bytes()
+
+        with patch("ap_common.fits.xisf.XISF.write", side_effect=OSError("disk full")):
+            with pytest.raises(OSError):
+                update_xisf_headers(str(xisf_file), {"IMAGETYP": "MASTER BIAS"})
+
+        assert xisf_file.read_bytes() == before
+        assert [p.name for p in tmp_path.iterdir()] == ["test.xisf"]
 
     def test_check_existing_skips_unchanged_values(self, tmp_path):
         """Test that check_existing=True skips unchanged values."""

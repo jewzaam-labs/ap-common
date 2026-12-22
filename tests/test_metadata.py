@@ -330,6 +330,18 @@ class TestEnrichMetadata:
         assert result["file1.fits"]["camera"] == "Camera1"
         assert result["file1.fits"]["targetname"] == "M42"
 
+    @patch("ap_common.metadata.get_fits_headers")
+    def test_file_with_several_missing_properties_enriched_once(self, mock_get_fits):
+        """A file missing several required properties is read only once."""
+        mock_get_fits.return_value = {"type": "LIGHT", "camera": "Camera1"}
+        data = {"file1.fits": {"filename": "file1.fits", "type": None, "camera": None}}
+
+        enrich_metadata(
+            data, profileFromPath=False, required_properties=["type", "camera"]
+        )
+
+        assert mock_get_fits.call_count == 1
+
     @patch("ap_common.metadata.get_xisf_headers")
     def test_enrich_xisf_file(self, mock_get_xisf):
         """Test enriching metadata for XISF file."""

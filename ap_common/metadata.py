@@ -154,7 +154,7 @@ def enrich_metadata(
             if rp not in datum or datum[rp] is None or len(str(datum[rp])) == 0:
                 # required property is missing, must enrich.
                 to_enrich.append(datum[NORMALIZED_HEADER_FILENAME])
-                continue
+                break
 
     to_enrich.sort()
 

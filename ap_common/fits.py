@@ -297,15 +297,14 @@ def get_xisf_headers(
     xisf_file = xisf.XISF(filename)
     metadata = xisf_file.get_images_metadata()
     # get all fits headers from metadata, converted to string
-    for k in metadata[0]["FITSKeywords"].keys():
+    # an XISF without images or without FITSKeywords simply has no headers
+    fits_keywords = (metadata[0].get("FITSKeywords") if metadata else None) or {}
+    for k in fits_keywords.keys():
         # Skip HISTORY
         if k == "HISTORY":
             continue
-        if (
-            len(metadata[0]["FITSKeywords"][k]) > 0
-            and "value" in metadata[0]["FITSKeywords"][k][0]
-        ):
-            v = metadata[0]["FITSKeywords"][k][0]["value"]
+        if len(fits_keywords[k]) > 0 and "value" in fits_keywords[k][0]:
+            v = fits_keywords[k][0]["value"]
             if v is not None and str(v) != "":
                 output[k] = str(v)
 
@@ -406,12 +405,19 @@ def update_xisf_headers(
 
     # Write back if modified
     if modified:
-        xisf.XISF.write(
-            str(file_path),
-            image_data,
-            image_metadata=image_metadata,
-            xisf_metadata=xisf_metadata,
-        )
+        # write beside the original, then replace it: a failed write cannot
+        # leave a truncated image behind
+        tmp_path = file_path.with_name(f"{file_path.stem}.tmp{file_path.suffix}")
+        try:
+            xisf.XISF.write(
+                str(tmp_path),
+                image_data,
+                image_metadata=image_metadata,
+                xisf_metadata=xisf_metadata,
+            )
+            os.replace(tmp_path, file_path)
+        finally:
+            tmp_path.unlink(missing_ok=True)
         logger.debug(f"Wrote updated XISF file: {filepath}")
 
     return modified
