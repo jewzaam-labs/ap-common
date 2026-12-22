@@ -27,6 +27,8 @@ jobs:
           # Per-repo setting: the account that posts the automated review.
           REVIEWER: thelenorith
         run: |
+          # fail closed: a failing `gh api ... | jq` pipeline must fail the step, not count as 0 findings
+          set -eo pipefail
           if [ "$DRAFT" = "true" ]; then echo "draft PR: reviewed once ready"; exit 0; fi
           # Marker is written by post-review.py; the review is a COMMENT pinned to the head commit.
           # --paginate emits one JSON array per page; slurp them so "last" is the newest across all pages.

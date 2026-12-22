@@ -12,8 +12,8 @@ else
 endif
 
 # Interpreter used to bootstrap the venv. CI overrides to `python` so
-# the venv is pinned to the matrix Python installed by setup-python
-# instead of the container's system python3 (see build/makefile.md).
+# the venv uses the Python installed by setup-python (3.14, see the
+# workflows) instead of the container's system python3.
 PY_SYS ?= python3
 
 # Test targets are pulled into make/test.mk for readability.
