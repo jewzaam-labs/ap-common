@@ -291,7 +291,14 @@ def normalize_headers(
                         )
                 else:
                     conversion_function = norm_data[normalized_keyword]
-                    output[normalized_keyword] = conversion_function(value)
+                    try:
+                        output[normalized_keyword] = conversion_function(value)
+                    except (ValueError, TypeError):
+                        # e.g. 'N/A' in a numeric header
+                        logger.warning(
+                            f"cannot normalize header {key}={value!r}, using empty"
+                        )
+                        output[normalized_keyword] = ""
         else:
             # simply convert to lower case, normalize None to empty string
             output[key.lower()] = "" if value is None else value
@@ -400,6 +407,11 @@ def denormalize_header(header: str) -> str | None:
     return None
 
 
+def _safe_component(value: Any) -> str:
+    """Make a header-derived value safe as part of one path component."""
+    return re.sub(r"[\\/:]", "_", str(value)).replace("..", "_")
+
+
 def normalize_filename(
     output_directory: str,
     input_filename: str,
@@ -435,6 +447,9 @@ def normalize_filename(
     output = [output_directory]
     type = headers[NORMALIZED_HEADER_TYPE]
 
+    # header values come from files: keep each one inside its own path component
+    headers = {k: v if v is None else _safe_component(v) for k, v in headers.items()}
+
     if type == TYPE_BIAS or type == TYPE_DARK or type == TYPE_FLAT:
         # technically we care about focal ratio for flats
         # BUT this is used to repair raw data which does not include focal ratio
@@ -460,9 +475,9 @@ def normalize_filename(
         except KeyError as e:
             logger.warning(
                 "missing targetname for LIGHT file, "
-                "perhaps is a snapshot file: "
-                f"{input_filename}, headers={headers}"
+                f"perhaps is a snapshot file: {input_filename}"
             )
+            logger.debug(f"headers for {input_filename}: {headers}")
             raise e
 
     # for all types...
