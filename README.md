@@ -9,7 +9,7 @@ Shared functionality package for astrophotography tools. Provides common utiliti
 
 This package extracts reusable functionality from astrophotography tools into a single installable package that can be shared across multiple projects. It provides:
 
-- **FITS/XISF Header Reading**: Extract, parse, and update headers from FITS and XISF files
+- **FITS/XISF Header Reading**: Read headers from FITS and XISF files, and update XISF headers
 - **Header Normalization**: Standardize header names and values across different formats
 - **Metadata Extraction**: Load and enrich metadata from files and filenames
 - **Calibration Frame Matching**: Find matching darks, flats, and bias frames by metadata criteria
@@ -56,7 +56,7 @@ dependencies = [
 
 ```toml
 dependencies = [
-    "ap-common @ git+https://github.com/yourusername/ap-common.git",
+    "ap-common @ git+https://github.com/jewzaam-labs/ap-common.git",
 ]
 ```
 
@@ -68,7 +68,7 @@ ap_common/
 ├── calibration.py       # Calibration frame matching (darks, flats, bias)
 ├── constants.py         # Shared constants for headers, types, and file extensions
 ├── filesystem.py        # File operations (move, copy, delete_empty_dirs)
-├── fits.py              # FITS/XISF header reading and writing
+├── fits.py              # FITS/XISF header reading, XISF header updates
 ├── logging_config.py    # Logging setup and logger retrieval
 ├── metadata.py          # Metadata extraction and filtering
 ├── normalization.py     # Header normalization functions and data
@@ -108,7 +108,7 @@ metadata = get_filtered_metadata(
 - `normalize_headers()` - Normalize a dictionary of headers
 - `normalize_date()` - Normalize date strings
 - `normalize_datetime()` - Normalize datetime strings
-- `normalize_filterName()` - Normalize filter names
+- `normalize_filterName()` - Identity pass-through (returns the name unchanged), kept for compatibility
 - `normalize_target_name()` - Extract target and panel from target name
 - `normalize_filename()` - Construct normalized filenames from headers
 - `denormalize_header()` - Convert normalized header name back to FITS form
@@ -170,7 +170,7 @@ metadata = get_filtered_metadata(
 
 Some functions accept project-specific parameters:
 
-- `directory_accept` - The "accept" directory name (defaults to "accept")
+- `directory_accept` - The "accept" directory name (defaults to "accept"). Accepted only by `get_fits_headers()`, `get_xisf_headers()` and `get_file_headers()`; the metadata and calibration functions do not take it.
 - Date format overrides in normalization functions
 
 Projects should pass their specific constants when calling these functions.
