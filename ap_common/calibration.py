@@ -328,7 +328,10 @@ def find_matching_darks_from_cache(
         )
     """
     # Get light exposure for comparison
-    light_exposure = float(reference.get(NORMALIZED_HEADER_EXPOSURESECONDS, -1))
+    if reference.get(NORMALIZED_HEADER_EXPOSURESECONDS) is None:
+        logger.warning("Reference has no exposure; no darks can match")
+        return []
+    light_exposure = float(reference[NORMALIZED_HEADER_EXPOSURESECONDS])
 
     # Build filter criteria
     filter_criteria = build_normalized_filters(
@@ -351,7 +354,9 @@ def find_matching_darks_from_cache(
     # Filter by exposure logic
     matching = []
     for dark_meta in darks_list:
-        dark_exposure = float(dark_meta.get(NORMALIZED_HEADER_EXPOSURESECONDS, -1))
+        if dark_meta.get(NORMALIZED_HEADER_EXPOSURESECONDS) is None:
+            continue  # unknown exposure never matches
+        dark_exposure = float(dark_meta[NORMALIZED_HEADER_EXPOSURESECONDS])
 
         # Accept if exact match
         if dark_exposure == light_exposure:
@@ -364,7 +369,7 @@ def find_matching_darks_from_cache(
 
     # Sort by exposure (longest first)
     matching.sort(
-        key=lambda d: float(d.get(NORMALIZED_HEADER_EXPOSURESECONDS, -1)),
+        key=lambda d: float(d[NORMALIZED_HEADER_EXPOSURESECONDS]),
         reverse=True,
     )
 

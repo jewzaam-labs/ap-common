@@ -192,6 +192,36 @@ class TestFindMatchingDarks:
         assert len(result) == 0
 
     @patch("ap_common.calibration.get_metadata")
+    def test_unknown_exposure_never_matches(self, mock_get_metadata):
+        """Darks without exposure never match; a reference without one matches none."""
+        mock_get_metadata.return_value = {
+            "/path/dark1.fits": {
+                NORMALIZED_HEADER_FILENAME: "/path/dark1.fits",
+                NORMALIZED_HEADER_TYPE: TYPE_MASTER_DARK,
+                NORMALIZED_HEADER_CAMERA: "ASI2600MM",
+            },
+            "/path/dark2.fits": {
+                NORMALIZED_HEADER_FILENAME: "/path/dark2.fits",
+                NORMALIZED_HEADER_TYPE: TYPE_MASTER_DARK,
+                NORMALIZED_HEADER_EXPOSURESECONDS: "60.0",
+                NORMALIZED_HEADER_CAMERA: "ASI2600MM",
+            },
+        }
+        kwargs = dict(
+            match_fields=[NORMALIZED_HEADER_CAMERA],
+            allow_shorter_exposure=True,
+            printStatus=False,
+        )
+
+        # reference at the old -1 sentinel would have matched dark1
+        ref = {NORMALIZED_HEADER_CAMERA: "ASI2600MM"}
+        assert find_matching_darks("/library", ref, **kwargs) == []
+
+        ref[NORMALIZED_HEADER_EXPOSURESECONDS] = "60.0"
+        result = find_matching_darks("/library", ref, **kwargs)
+        assert [d[NORMALIZED_HEADER_FILENAME] for d in result] == ["/path/dark2.fits"]
+
+    @patch("ap_common.calibration.get_metadata")
     def test_recursive_vs_nonrecursive(self, mock_get_metadata):
         """Test that recursive parameter is passed correctly."""
         mock_get_metadata.return_value = {}
