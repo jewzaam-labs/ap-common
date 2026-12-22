@@ -19,6 +19,10 @@ from ap_common.utils import (
 class TestFormatFocalRatio:
     """Tests for format_focal_ratio function."""
 
+    def test_huge_numeric_string_passes_through(self):
+        """A value too large to quantize is returned unchanged, not raised."""
+        assert format_focal_ratio("1e100") == "1e100"
+
     def test_one_decimal(self):
         """Values are always shown with exactly one decimal place."""
         assert format_focal_ratio("10") == "10.0"
@@ -195,6 +199,28 @@ class TestReplaceEnvVars:
         monkeypatch.setenv("HOME", "/home/user")
         result = replace_env_vars("Path: %home%/Documents")
         assert result == "Path: /home/user/Documents"
+
+    def test_self_referential_value_terminates(self, monkeypatch):
+        """A value containing its own placeholder is substituted once."""
+        monkeypatch.setenv("LOOP_VAR", "a%LOOP_VAR%b")
+        assert replace_env_vars("x%LOOP_VAR%y") == "xa%LOOP_VAR%by"
+
+    def test_mutually_referential_values_terminate(self, monkeypatch):
+        """Cycles between variables do not loop."""
+        monkeypatch.setenv("CYC_A", "%CYC_B%")
+        monkeypatch.setenv("CYC_B", "%CYC_A%")
+        assert replace_env_vars("%CYC_A%") == "%CYC_B%"
+
+    def test_unknown_placeholder_kept(self, monkeypatch):
+        """Unknown names stay; a known name right after still expands."""
+        monkeypatch.setenv("KNOWN_VAR", "k")
+        assert replace_env_vars("%NO_SUCH_XYZ%KNOWN_VAR%") == "%NO_SUCH_XYZk"
+        assert replace_env_vars("%NO_SUCH_XYZ% %KNOWN_VAR%") == "%NO_SUCH_XYZ% k"
+
+    def test_non_ascii_expansion_does_not_misalign(self, monkeypatch):
+        """upper() changing string length does not shift later matches."""
+        monkeypatch.setenv("ALIGN_VAR", "v")
+        assert replace_env_vars("ß%ALIGN_VAR%ß") == "ßvß"
 
 
 class TestResolvePath:
@@ -401,3 +427,19 @@ class TestGetFilenames:
 
         result = get_filenames(["%TEST_DIR%"], patterns=[r".*\.fits$"])
         assert len(result) == 1
+
+    def test_zip_entries_not_expanded_and_unsafe_skipped(self, tmp_path, monkeypatch):
+        """ZIP entry names are never env-expanded; absolute and .. names are skipped."""
+        import zipfile
+
+        monkeypatch.setenv("ZIPTEST_VAR", "EXPANDED")
+        archive = tmp_path / "a.zip"
+        with zipfile.ZipFile(archive, "w") as z:
+            z.writestr("%ZIPTEST_VAR%.fits", "")
+            z.writestr("../evil.fits", "")
+            z.writestr("/abs.fits", "")
+            z.writestr("ok/good.fits", "")
+
+        result = get_filenames([str(tmp_path)], patterns=[r".*\.fits$"], zips=True)
+        names = sorted(os.path.relpath(f, archive) for f in result)
+        assert names == sorted(["%ZIPTEST_VAR%.fits", os.path.join("ok", "good.fits")])

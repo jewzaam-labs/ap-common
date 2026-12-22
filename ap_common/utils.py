@@ -23,15 +23,16 @@ def format_focal_ratio(value) -> str:
     """
     Format a focal ratio with exactly one decimal place (round half up).
 
-    Non-numeric values are returned unchanged as strings.
+    Non-numeric values, and numbers too large to quantize, are returned
+    unchanged as strings.
     """
     try:
         d = Decimal(str(value).strip())
+        if not d.is_finite():
+            return str(value)
+        return str(d.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
     except InvalidOperation:
         return str(value)
-    if not d.is_finite():
-        return str(value)
-    return str(d.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
 
 
 def build_profile(headers: dict) -> str | None:
@@ -85,18 +86,15 @@ def replace_env_vars(input: str | None) -> str | None:
     """
     if input is None:
         return None
-    output = input
-    output_uc = input.upper()
-    for e in os.environ.items():
-        k = f"%{e[0]}%"
-        v = e[1]
-        while k in output_uc:
-            # env vars are uppercase but ignore case
-            # when used. use slices to do replacing.
-            k_start = output_uc.find(k)
-            output = output[:k_start] + v + output[k_start + len(k) :]
-            output_uc = output.upper()
-    return output
+    # Single pass over the original string: substituted values are never
+    # rescanned, so a value containing its own placeholder cannot loop.
+    # Names match case-insensitively; longest first so overlaps are stable.
+    env = {k.upper(): v for k, v in os.environ.items()}
+    if not env:
+        return input
+    names = sorted(env, key=len, reverse=True)
+    pattern = re.compile("|".join(f"%{re.escape(n)}%" for n in names), re.IGNORECASE)
+    return pattern.sub(lambda m: env[m.group(0)[1:-1].upper()], input)
 
 
 def resolve_path(path: str | None) -> str | None:
@@ -153,6 +151,16 @@ def camelCase(st: str) -> str:
     return output[0].lower() + output[1:]
 
 
+def _unsafe_zip_name(name: str) -> bool:
+    """True if a ZIP entry name is absolute or contains a '..' segment."""
+    parts = re.split(r"[\\/]", name)
+    return (
+        name.startswith(("/", "\\"))
+        or ".." in parts
+        or re.match(r"^[A-Za-z]:", name) is not None
+    )
+
+
 def get_filenames(
     dirs: list[str],
     patterns: list[str] | None = None,
@@ -176,6 +184,7 @@ def get_filenames(
         patterns = [DEFAULT_FITS_PATTERN]
 
     filenames = []
+    zip_entries = set()
     for pattern in patterns:
         for dir in dirs:
             # Normalize path separators to OS-appropriate format
@@ -200,11 +209,17 @@ def get_filenames(
                                 ):
                                     # add each contained filename
                                     # that matches the pattern
-                                    filenames.append(
+                                    # entry names come from the archive: skip
+                                    # absolute or parent-relative names
+                                    if _unsafe_zip_name(zip_filename.filename):
+                                        continue
+                                    entry = os.path.normpath(
                                         os.path.join(
                                             filename_path, zip_filename.filename
                                         )
                                     )
+                                    zip_entries.add(entry)
+                                    filenames.append(entry)
                         else:
                             # not a zip, simply add it
                             filenames.append(filename_path)
@@ -222,6 +237,10 @@ def get_filenames(
     # Filter out None values in case resolve_path fails
     normalized_filenames = []
     for f in filenames:
+        if f in zip_entries:
+            # never expand %VAR%, ~ or .. in names taken from an archive
+            normalized_filenames.append(f)
+            continue
         resolved = resolve_path(f)
         if resolved is not None:
             normalized_filenames.append(resolved)
