@@ -65,6 +65,7 @@ dependencies = [
 ```
 ap_common/
 ├── __init__.py          # Package exports
+├── argtypes.py          # Argparse numeric validators (positive_int, nonnegative_float)
 ├── calibration.py       # Calibration frame matching (darks, flats, bias)
 ├── constants.py         # Shared constants for headers, types, and file extensions
 ├── filesystem.py        # File operations (move, copy, delete_empty_dirs)
@@ -141,6 +142,10 @@ metadata = get_filtered_metadata(
 - `resolve_path()` - Resolve path with env vars, home expansion, and absolute conversion
 - `camelCase()` - Convert strings to camelCase
 - `get_filenames()` - Find files matching patterns
+
+#### Argparse Validators (`ap_common.argtypes`)
+- `positive_int()` - argparse `type=`: integer >= 1
+- `nonnegative_float()` - argparse `type=`: finite number >= 0 (rejects NaN and infinity)
 
 #### Progress (`ap_common.progress`)
 - `progress_iter()` - Wrap an iterable with a progress bar
