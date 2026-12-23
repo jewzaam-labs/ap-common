@@ -33,6 +33,7 @@ from ap_common.metadata import (
     get_directories_with_lights,
 )
 from ap_common.utils import replace_env_vars, resolve_path, camelCase, get_filenames
+from ap_common.argtypes import positive_int, nonnegative_float
 from ap_common.progress import progress_iter, ProgressTracker
 from ap_common.logging_config import setup_logging, get_logger
 from ap_common.calibration import (
@@ -148,6 +149,9 @@ __all__ = [
     "resolve_path",
     "camelCase",
     "get_filenames",
+    # Argparse type validators
+    "positive_int",
+    "nonnegative_float",
     # Progress utilities
     "progress_iter",
     "ProgressTracker",
