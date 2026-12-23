@@ -209,7 +209,16 @@ class TestReplaceEnvVars:
         """Cycles between variables do not loop."""
         monkeypatch.setenv("CYC_A", "%CYC_B%")
         monkeypatch.setenv("CYC_B", "%CYC_A%")
-        assert replace_env_vars("%CYC_A%") == "%CYC_B%"
+        assert replace_env_vars("%CYC_A%") == "%CYC_A%"
+
+    def test_nested_value_placeholder_expanded(self, monkeypatch):
+        """A value holding another variable's placeholder is expanded (batch usage)."""
+        monkeypatch.setenv("RAW_LIGHT", r"%DROPBOX_T%\Family Room\RAW\LIGHT")
+        monkeypatch.setenv("DROPBOX_T", r"C:\Dropbox")
+        assert (
+            replace_env_vars(r"%RAW_LIGHT%\Raptor+ASCOM.DSLR")
+            == r"C:\Dropbox\Family Room\RAW\LIGHT\Raptor+ASCOM.DSLR"
+        )
 
     def test_unknown_placeholder_kept(self, monkeypatch):
         """Unknown names stay; a known name right after still expands."""

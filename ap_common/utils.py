@@ -86,15 +86,20 @@ def replace_env_vars(input: str | None) -> str | None:
     """
     if input is None:
         return None
-    # Single pass over the original string: substituted values are never
-    # rescanned, so a value containing its own placeholder cannot loop.
-    # Names match case-insensitively; longest first so overlaps are stable.
-    env = {k.upper(): v for k, v in os.environ.items()}
-    if not env:
-        return input
-    names = sorted(env, key=len, reverse=True)
-    pattern = re.compile("|".join(f"%{re.escape(n)}%" for n in names), re.IGNORECASE)
-    return pattern.sub(lambda m: env[m.group(0)[1:-1].upper()], input)
+    # Same algorithm as before: variables are applied in environment order and
+    # values may contain placeholders of variables applied later (nested use).
+    # Only a value containing its own placeholder (previously an endless loop)
+    # is not rescanned. Case-insensitive regex keeps indexes aligned.
+    output = input
+    for key, value in os.environ.items():
+        pattern = re.compile(re.escape(f"%{key}%"), re.IGNORECASE)
+        self_ref = pattern.search(value) is not None
+        pos = 0
+        while m := pattern.search(output, pos):
+            output = output[: m.start()] + value + output[m.end() :]
+            if self_ref:
+                pos = m.start() + len(value)
+    return output
 
 
 def resolve_path(path: str | None) -> str | None:
